@@ -138,7 +138,7 @@ const AuthForm = ({ type }: { type: FormType }) => {
   }
 
   async function handleGoogleAuth() {
-    const [{ GoogleAuthProvider, signInWithPopup, signInWithRedirect }, { auth }] =
+    const [{ GoogleAuthProvider, signInWithRedirect }, { auth }] =
       await Promise.all([import("firebase/auth"), import("@/firebase/client")]);
     const provider = new GoogleAuthProvider();
     
@@ -147,20 +147,8 @@ const AuthForm = ({ type }: { type: FormType }) => {
       login_hint: '', 
     });
 
-    try {
-      const result = await signInWithPopup(auth, provider);
-      await finishGoogleAuth(result.user, type);
-    } catch (error) {
-      console.error(error);
-
-      if (isFirebaseErrorCode(error, "auth/popup-blocked")) {
-        window.sessionStorage.setItem("googleAuthType", type);
-        await signInWithRedirect(auth, provider);
-        return;
-      }
-
-      toast.error(getAuthErrorMessage(error));
-    }
+    window.sessionStorage.setItem("googleAuthType", type);
+    await signInWithRedirect(auth, provider);
   }
 
   async function finishGoogleAuth(user: FirebaseUser, authType: FormType) {
@@ -301,15 +289,6 @@ const getAuthErrorMessage = (error: unknown) => {
   }
 
   return "Authentication failed. Please try again.";
-};
-
-const isFirebaseErrorCode = (error: unknown, code: string) => {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    String((error as { code?: string }).code) === code
-  );
 };
 
 export default AuthForm;
