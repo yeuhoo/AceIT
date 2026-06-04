@@ -4,10 +4,11 @@ import { cn } from "@/lib/utils";
 import Image from "next/image";
 
 import { useEffect, useState } from "react";
-import { vapi } from "@/lib/vapi.sdk";
+import { hasVapiToken, vapi } from "@/lib/vapi.sdk";
 import { useRouter } from "next/navigation";
 import { interviewer } from "@/constants";
 import { createFeedback } from "@/lib/actions/general.action";
+import { toast } from "sonner";
 
 enum CallStatus {
   INACTIVE = "INACTIVE",
@@ -32,6 +33,7 @@ const Agent = ({
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [callStatus, setCallStatus] = useState<CallStatus>(CallStatus.INACTIVE);
   const [messages, setMessages] = useState<SavedMessage[]>([]);
+  const [callError, setCallError] = useState<string | null>(null);
 
   useEffect(() => {
     const onCallStart = () => setCallStatus(CallStatus.ACTIVE);
@@ -48,7 +50,11 @@ const Agent = ({
     const onSpeechStart = () => setIsSpeaking(true);
     const onSpeechEnd = () => setIsSpeaking(false);
 
-    const onError = (error: Error) => console.log("Error", error);
+    const onError = (error: Error) => {
+      console.error("Vapi error", error);
+      setCallError(error.message || "The voice call failed to start.");
+      setCallStatus(CallStatus.INACTIVE);
+    };
 
     vapi.on("call-start", onCallStart);
     vapi.on("call-end", onCallEnd);
@@ -95,29 +101,57 @@ const Agent = ({
   }, [messages, callStatus, type, userId]);
 
   const handleCall = async () => {
+    if (callStatus === CallStatus.CONNECTING || callStatus === CallStatus.ACTIVE) {
+      return;
+    }
+
+    setCallError(null);
     setCallStatus(CallStatus.CONNECTING);
 
-    if (type === "generate") {
-      await vapi.start(process.env.NEXT_PUBLIC_VAPI_WORKFLOW_ID!, {
-        variableValues: {
-          username: userName,
-          userid: userId,
-        },
-      });
-    } else {
-      let formattedQuestions = "";
-
-      if (questions) {
-        formattedQuestions = questions
-          .map((question) => `- ${question}`)
-          .join("\n");
+    try {
+      if (!hasVapiToken) {
+        throw new Error("Missing NEXT_PUBLIC_VAPI_WEB_TOKEN in Vercel.");
       }
 
-      await vapi.start(interviewer, {
-        variableValues: {
-          questions: formattedQuestions,
-        },
-      });
+      if (type === "generate") {
+        if (!process.env.NEXT_PUBLIC_VAPI_WORKFLOW_ID) {
+          throw new Error("Missing NEXT_PUBLIC_VAPI_WORKFLOW_ID in Vercel.");
+        }
+
+        await withCallTimeout(
+          vapi.start(process.env.NEXT_PUBLIC_VAPI_WORKFLOW_ID, {
+            variableValues: {
+              username: userName,
+              userid: userId,
+            },
+          })
+        );
+      } else {
+        let formattedQuestions = "";
+
+        if (questions) {
+          formattedQuestions = questions
+            .map((question) => `- ${question}`)
+            .join("\n");
+        }
+
+        await withCallTimeout(
+          vapi.start(interviewer, {
+            variableValues: {
+              questions: formattedQuestions,
+            },
+          })
+        );
+      }
+    } catch (error) {
+      console.error("Failed to start call", error);
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Unable to start the voice call.";
+      setCallError(message);
+      toast.error(message);
+      setCallStatus(CallStatus.INACTIVE);
     }
   };
 
@@ -177,26 +211,50 @@ const Agent = ({
         </div>
       )}
 
+      {callError && (
+        <p className="text-center text-sm text-destructive-100">{callError}</p>
+      )}
+
       <div className="w-full flex justify-center">
         {callStatus != "ACTIVE" ? (
-          <button className="relative btn-call" onClick={handleCall}>
+          <button
+            className="relative btn-call disabled:cursor-not-allowed disabled:opacity-70"
+            onClick={handleCall}
+            disabled={callStatus === CallStatus.CONNECTING}
+            type="button"
+          >
             <span
               className={cn(
-                "absolute animate-ping rounded-full opacity-75",
+                "absolute inset-0 -z-10 animate-ping rounded-full bg-success-100 opacity-75",
                 callStatus != "CONNECTING" && "hidden"
               )}
             />
 
-            <span>{isCallInactiveOrFinished ? "Call" : ". . ."}</span>
+            <span>{isCallInactiveOrFinished ? "Call" : "Connecting..."}</span>
           </button>
         ) : (
-          <button className="btn-disconnect" onClick={handleDisconnect}>
+          <button className="btn-disconnect" onClick={handleDisconnect} type="button">
             End
           </button>
         )}
       </div>
     </>
   );
+};
+
+const withCallTimeout = <T,>(promise: Promise<T>) => {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) => {
+      window.setTimeout(() => {
+        reject(
+          new Error(
+            "Voice call did not start. Check microphone permission and Vapi environment variables."
+          )
+        );
+      }, 15000);
+    }),
+  ]);
 };
 
 export default Agent;
