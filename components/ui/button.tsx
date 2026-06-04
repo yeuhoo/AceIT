@@ -1,5 +1,4 @@
-import { forwardRef, type ComponentProps } from "react"
-import { Slot } from "@radix-ui/react-slot"
+import React, { forwardRef, type ComponentProps } from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
@@ -39,14 +38,24 @@ interface ButtonProps extends ComponentProps<"button">, VariantProps<typeof butt
 }
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
-    const Component = asChild ? Slot : "button"
+  ({ className, variant, size, asChild = false, children, ...props }, ref) => {
+    const classes = cn(buttonVariants({ variant, size, className }))
+
+    if (asChild && React.isValidElement(children)) {
+      return React.cloneElement(children as React.ReactElement<any>, {
+        className: cn(classes, children.props.className),
+        ...props,
+      })
+    }
+
     return (
-      <Component
-        className={cn(buttonVariants({ variant, size, className }))}
+      <button
+        className={classes}
         ref={ref}
         {...props}
-      />
+      >
+        {children}
+      </button>
     )
   }
 )

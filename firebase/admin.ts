@@ -1,6 +1,6 @@
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import { Auth, getAuth } from 'firebase-admin/auth';
+import { Firestore, getFirestore } from 'firebase-admin/firestore';
 
 const initFirebaseAdmin = () => {
   if (!getApps().length) {
@@ -29,4 +29,26 @@ const initFirebaseAdmin = () => {
   };
 };
 
-export const { auth, db } = initFirebaseAdmin();
+let firebaseAdmin: ReturnType<typeof initFirebaseAdmin> | null = null;
+
+const getFirebaseAdmin = () => {
+  if (!firebaseAdmin) {
+    firebaseAdmin = initFirebaseAdmin();
+  }
+
+  return firebaseAdmin;
+};
+
+export const auth = new Proxy({} as Auth, {
+  get(_target, prop) {
+    const value = getFirebaseAdmin().auth[prop as keyof Auth];
+    return typeof value === "function" ? value.bind(getFirebaseAdmin().auth) : value;
+  },
+});
+
+export const db = new Proxy({} as Firestore, {
+  get(_target, prop) {
+    const value = getFirebaseAdmin().db[prop as keyof Firestore];
+    return typeof value === "function" ? value.bind(getFirebaseAdmin().db) : value;
+  },
+});

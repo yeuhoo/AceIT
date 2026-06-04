@@ -3,9 +3,6 @@
 import { auth, db } from "@/firebase/admin";
 import { cookies } from "next/headers";
 import { sendOtpEmail } from "@/lib/nodemailer";
-import { Auth, getAuth, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
-import {app} from "@/firebase/client"
-
 
 const ONE_WEEK = 60 * 60 * 24 * 7
 
@@ -237,5 +234,4 @@ export async function logout() {
   });
   return { success: true };
 }
-
 

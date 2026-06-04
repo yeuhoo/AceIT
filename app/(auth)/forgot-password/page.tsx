@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { sendPasswordResetEmail } from "firebase/auth";
-import { auth } from "@/firebase/client";
+import { sendResetOtp } from "@/lib/actions/auth.action";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -18,14 +17,20 @@ export default function ForgotPassword() {
     setIsLoading(true);
 
     try {
-      await sendPasswordResetEmail(auth, email);
-      toast.success("Password reset email sent! Check your inbox.");
-      router.push("/sign-in");
-    } catch (error: any) {
-      toast.error(error.message || "Failed to send password reset email.");
-    }
+      const result = await sendResetOtp(email);
 
-    setIsLoading(false);
+      if (!result?.success) {
+        toast.error(result?.message || "Failed to send reset code.");
+        return;
+      }
+
+      toast.success("Reset code sent! Check your inbox.");
+      router.push(`/reset-password?email=${encodeURIComponent(email)}`);
+    } catch (error: any) {
+      toast.error(error.message || "Failed to send reset code.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (

@@ -6,11 +6,14 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
-  transpilePackages: [
-    '@radix-ui/react-compose-refs',
-    '@radix-ui/react-slot',
-    '@radix-ui/react-label'
-  ]
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'cdn.jsdelivr.net',
+      },
+    ],
+  },
 };
 
 module.exports = nextConfig; 

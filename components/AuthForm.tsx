@@ -1,24 +1,13 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Form } from "@/components/ui/form";
 import Image from "next/image";
 import Link from "next/link";
 import { toast } from "sonner";
-import FormField from "./FormField";
 import { useRouter } from "next/navigation";
-import {
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  GoogleAuthProvider,
-  signInWithPopup,
-} from "firebase/auth";
-import { auth } from "@/firebase/client";
 import { signIn, signUp, signInWithGoogle } from "@/lib/actions/auth.action";
 
 const AuthFormSchema = (type: FormType) => {
@@ -32,20 +21,36 @@ const AuthFormSchema = (type: FormType) => {
 const AuthForm = ({ type }: { type: FormType }) => {
   const router = useRouter();
   const formSchema = AuthFormSchema(type);
-
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      name: "",
-      email: "",
-      password: "",
-    },
+  const [values, setValues] = useState({
+    name: "",
+    email: "",
+    password: "",
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  async function onSubmit(values: z.infer<typeof formSchema>) {
+  const updateField = (field: keyof typeof values, value: string) => {
+    setValues((current) => ({ ...current, [field]: value }));
+  };
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const parsedValues = formSchema.safeParse(values);
+
+    if (!parsedValues.success) {
+      const firstError = parsedValues.error.issues[0]?.message;
+      toast.error(firstError || "Please check your details.");
+      return;
+    }
+
+    setIsSubmitting(true);
+
     try {
+      const [{ createUserWithEmailAndPassword, signInWithEmailAndPassword }, { auth }] =
+        await Promise.all([import("firebase/auth/web-extension"), import("@/firebase/client")]);
+
       if (type === "sign-up") {
-        const { name, email, password } = values;
+        const { name, email, password } = parsedValues.data;
 
         const userCredentials = await createUserWithEmailAndPassword(
           auth,
@@ -68,7 +73,7 @@ const AuthForm = ({ type }: { type: FormType }) => {
         toast.success("Account Created Successfully");
         router.push("/sign-in");
       } else {
-        const { email, password } = values;
+        const { email, password } = parsedValues.data;
         try {
           const userCredential = await signInWithEmailAndPassword(
             auth,
@@ -102,10 +107,14 @@ const AuthForm = ({ type }: { type: FormType }) => {
     } catch (error) {
       console.log(error);
       toast.error(`There was an error: ${error}`);
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
   async function handleGoogleAuth() {
+    const [{ GoogleAuthProvider, signInWithPopup }, { auth }] =
+      await Promise.all([import("firebase/auth/web-extension"), import("@/firebase/client")]);
     const provider = new GoogleAuthProvider();
     
     provider.setCustomParameters({
@@ -178,38 +187,55 @@ const AuthForm = ({ type }: { type: FormType }) => {
         </div>
         <h3>Practice, Perfect, Ace Your Interview with AceIT!</h3>
 
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit(onSubmit)}
-            className="w-full space-y-6 mt-4 form"
-          >
-            {!isSignIn && (
-              <FormField
-                control={form.control}
-                name="name"
-                label="Name"
+        <form onSubmit={onSubmit} className="w-full space-y-6 mt-4 form">
+          {!isSignIn && (
+            <div className="grid gap-2">
+              <label className="label" htmlFor="name">
+                Name
+              </label>
+              <input
+                id="name"
+                className="input"
                 placeholder="Your Name"
+                value={values.name}
+                onChange={(event) => updateField("name", event.target.value)}
               />
-            )}
-            <FormField
-              control={form.control}
-              name="email"
-              label="Email"
+            </div>
+          )}
+          <div className="grid gap-2">
+            <label className="label" htmlFor="email">
+              Email
+            </label>
+            <input
+              id="email"
+              className="input"
               placeholder="Your Email Address"
               type="email"
+              value={values.email}
+              onChange={(event) => updateField("email", event.target.value)}
             />
-            <FormField
-              control={form.control}
-              name="password"
-              label="Password"
+          </div>
+          <div className="grid gap-2">
+            <label className="label" htmlFor="password">
+              Password
+            </label>
+            <input
+              id="password"
+              className="input"
               placeholder="Enter Your Password"
               type="password"
+              value={values.password}
+              onChange={(event) => updateField("password", event.target.value)}
             />
-            <Button className="btn" type="submit">
-              {isSignIn ? "Sign in" : "Create An Account"}
-            </Button>
-          </form>
-        </Form>
+          </div>
+          <Button className="btn" type="submit" disabled={isSubmitting}>
+            {isSubmitting
+              ? "Please wait..."
+              : isSignIn
+                ? "Sign in"
+                : "Create An Account"}
+          </Button>
+        </form>
 
         <Button
           variant="outline"

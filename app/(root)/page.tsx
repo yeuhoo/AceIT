@@ -1,7 +1,11 @@
 import InterviewCard from "@/components/InterviewCard";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/actions/auth.action";
-import { getInterviewsByUserId, getLatestInterviews } from "@/lib/actions/general.action";
+import {
+  getFeedbackByInterviewId,
+  getInterviewsByUserId,
+  getLatestInterviews,
+} from "@/lib/actions/general.action";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -26,6 +30,30 @@ const Page = async () => {
 
   const hasPastInterviews = userInterviews && userInterviews.length > 0;
   const hasUpcomingInterviews = latestInterviews && latestInterviews.length > 0;
+  const userInterviewsWithFeedback = await Promise.all(
+    (userInterviews || []).map(async (interview) => ({
+      ...interview,
+      feedback:
+        interview.id && interview.userId
+          ? await getFeedbackByInterviewId({
+              interviewId: interview.id,
+              userId: interview.userId,
+            })
+          : null,
+    }))
+  );
+  const latestInterviewsWithFeedback = await Promise.all(
+    (latestInterviews || []).map(async (interview) => ({
+      ...interview,
+      feedback:
+        interview.id && interview.userId
+          ? await getFeedbackByInterviewId({
+              interviewId: interview.id,
+              userId: interview.userId,
+            })
+          : null,
+    }))
+  );
 
   return (
     <>
@@ -53,7 +81,7 @@ const Page = async () => {
         <h2>Your Interviews</h2>
         <div className="interviews-section">
           {hasPastInterviews ? (
-            userInterviews?.map((interview) => (
+            userInterviewsWithFeedback.map((interview) => (
               <InterviewCard {...interview} key={interview.id} />
             ))
           ) : (
@@ -65,7 +93,7 @@ const Page = async () => {
         <h2>Take an Interview</h2>
         <div className="interviews-section">
           {hasUpcomingInterviews ? (
-            latestInterviews?.map((interview) => (
+            latestInterviewsWithFeedback.map((interview) => (
               <InterviewCard {...interview} key={interview.id} />
             ))
           ) : (

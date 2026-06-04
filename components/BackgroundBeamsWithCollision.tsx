@@ -2,7 +2,6 @@
 
 import React, { useRef } from "react";
 import { cn } from "@/lib/utils";
-import { motion } from "framer-motion";
 
 export const BackgroundBeamsWithCollision = ({
   children,
@@ -58,9 +57,10 @@ export const BackgroundBeamsWithCollision = ({
         className
       )}
     >
-      {beams.map((beam) => (
+      {beams.map((beam, index) => (
         <CollisionMechanism
           key={beam.initialX + "beam-idx"}
+          index={index}
           beamOptions={beam}
           containerRef={containerRef}
           parentRef={parentRef}
@@ -76,6 +76,7 @@ const CollisionMechanism = React.forwardRef<
   {
     containerRef: React.RefObject<HTMLDivElement>;
     parentRef: React.RefObject<HTMLDivElement>;
+    index: number;
     beamOptions?: {
       initialX?: number;
       translateX?: number;
@@ -88,30 +89,36 @@ const CollisionMechanism = React.forwardRef<
       repeatDelay?: number;
     };
   }
->(({ parentRef, containerRef, beamOptions = {} }, ref) => {
+>(({ beamOptions = {}, index }, ref) => {
+  const initialY = beamOptions.initialY || "-200px";
+  const translateY = beamOptions.translateY || "1800px";
+  const initialX =
+    typeof beamOptions.initialX === "number"
+      ? `${beamOptions.initialX}px`
+      : beamOptions.initialX || "0px";
+  const translateX =
+    typeof beamOptions.translateX === "number"
+      ? `${beamOptions.translateX}px`
+      : beamOptions.translateX || "0px";
+
   return (
-    <motion.div
-      animate="animate"
-      initial={{
-        translateY: beamOptions.initialY || "-200px",
-        translateX: beamOptions.initialX || "0px",
-        rotate: beamOptions.rotate || 0,
-      }}
-      variants={{
-        animate: {
-          translateY: beamOptions.translateY || "1800px",
-          translateX: beamOptions.translateX || "0px",
-          rotate: beamOptions.rotate || 0,
-        },
-      }}
-      transition={{
-        duration: beamOptions.duration || 8,
-        repeat: Infinity,
-        repeatType: "loop",
-        ease: "linear",
-        delay: beamOptions.delay || 0,
-        repeatDelay: beamOptions.repeatDelay || 0,
-      }}
+    <div
+      ref={ref}
+      style={
+        {
+          "--beam-initial-x": initialX,
+          "--beam-initial-y": initialY,
+          "--beam-translate-x": translateX,
+          "--beam-translate-y": translateY,
+          "--beam-rotate": `${beamOptions.rotate || 0}deg`,
+          animationName: "beam-fall",
+          animationDuration: `${beamOptions.duration || 8}s`,
+          animationDelay: `${beamOptions.delay || 0}s`,
+          animationTimingFunction: "linear",
+          animationIterationCount: "infinite",
+          animationFillMode: "both",
+        } as React.CSSProperties
+      }
       className={cn(
         "absolute left-0 top-20 m-auto h-14 w-px rounded-full bg-gradient-to-t from-indigo-500 via-purple-500 to-transparent",
         beamOptions.className
@@ -121,4 +128,3 @@ const CollisionMechanism = React.forwardRef<
 });
 
 CollisionMechanism.displayName = "CollisionMechanism";
-

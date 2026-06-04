@@ -1,12 +1,6 @@
-import { Inter } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { BackgroundBeamsWithCollision } from "@/components/BackgroundBeamsWithCollision";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-});
 
 export default function RootLayout({
   children,
@@ -14,7 +8,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark h-full">
       <body
-        className={`${inter.className} antialiased relative overflow-x-hidden h-full`}
+        className="antialiased relative overflow-x-hidden h-full"
       >
         {/* Background that stretches infinitely */}
         <BackgroundBeamsWithCollision children={undefined} />
