@@ -114,27 +114,18 @@ const Agent = ({
       }
 
       if (type === "generate") {
-        const workflowId = process.env.NEXT_PUBLIC_VAPI_WORKFLOW_ID;
-
-        if (workflowId) {
-          await withCallTimeout(
-            vapi.start(workflowId, {
-              variableValues: {
-                username: userName,
-                userid: userId,
-              },
-            })
-          );
-        } else {
-          await withCallTimeout(
-            vapi.start(interviewer, {
-              variableValues: {
-                questions:
-                  "Ask the candidate what role, level, tech stack, interview type, and number of questions they want to practice.",
-              },
-            })
-          );
+        if (!process.env.NEXT_PUBLIC_VAPI_WORKFLOW_ID) {
+          throw new Error("Missing NEXT_PUBLIC_VAPI_WORKFLOW_ID in Vercel.");
         }
+
+        await withCallTimeout(
+          vapi.start(process.env.NEXT_PUBLIC_VAPI_WORKFLOW_ID, {
+            variableValues: {
+              username: userName,
+              userid: userId,
+            },
+          })
+        );
       } else {
         let formattedQuestions = "";
 
