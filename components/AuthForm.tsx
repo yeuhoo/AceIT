@@ -1,7 +1,8 @@
 "use client";
 
 import { z } from "zod";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { User as FirebaseUser } from "firebase/auth";
 
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
@@ -31,6 +32,30 @@ const AuthForm = ({ type }: { type: FormType }) => {
   const updateField = (field: keyof typeof values, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
   };
+
+  useEffect(() => {
+    async function completeGoogleRedirect() {
+      const [{ getRedirectResult }, { auth }] = await Promise.all([
+        import("firebase/auth"),
+        import("@/firebase/client"),
+      ]);
+
+      const result = await getRedirectResult(auth);
+      if (!result?.user) return;
+
+      const redirectType =
+        (window.sessionStorage.getItem("googleAuthType") as FormType | null) ||
+        type;
+      window.sessionStorage.removeItem("googleAuthType");
+
+      await finishGoogleAuth(result.user, redirectType);
+    }
+
+    completeGoogleRedirect().catch((error) => {
+      console.error(error);
+      toast.error(getAuthErrorMessage(error));
+    });
+  }, [type]);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -113,7 +138,7 @@ const AuthForm = ({ type }: { type: FormType }) => {
   }
 
   async function handleGoogleAuth() {
-    const [{ GoogleAuthProvider, signInWithPopup }, { auth }] =
+    const [{ GoogleAuthProvider, signInWithPopup, signInWithRedirect }, { auth }] =
       await Promise.all([import("firebase/auth"), import("@/firebase/client")]);
     const provider = new GoogleAuthProvider();
     
@@ -124,48 +149,50 @@ const AuthForm = ({ type }: { type: FormType }) => {
 
     try {
       const result = await signInWithPopup(auth, provider);
-      const user = result.user;
-      const idToken = await user.getIdToken();
+      await finishGoogleAuth(result.user, type);
+    } catch (error) {
+      console.error(error);
 
-      if (!idToken) {
-        toast.error("Google Sign in failed");
+      if (isFirebaseErrorCode(error, "auth/popup-blocked")) {
+        window.sessionStorage.setItem("googleAuthType", type);
+        await signInWithRedirect(auth, provider);
         return;
       }
 
-      if (type === "sign-up") {
-        const res = await signUp({
-          uid: user.uid,
-          name: user.displayName || "Google User",
-          email: user.email!,
-          password: "",
-        });
-
-        if (!res?.success) {
-          toast.error(res.message);
-          return;
-        }
-
-        const googleResult = await signInWithGoogle(idToken);
-        if (!googleResult.success) {
-          toast.error(googleResult.message || "Google sign-in failed");
-          return;
-        }
-        toast.success("Account Created via Google");
-        router.push("/");
-      } else {
-        const googleResult = await signInWithGoogle(idToken);
-        if (!googleResult.success) {
-          toast.error(googleResult.message || "Google sign-in failed");
-          return;
-        }
-        toast.success("Signed in with Google");
-        router.push("/");
-      }
-    } catch (error) {
-      console.error(error);
-      
       toast.error(getAuthErrorMessage(error));
     }
+  }
+
+  async function finishGoogleAuth(user: FirebaseUser, authType: FormType) {
+    const idToken = await user.getIdToken();
+
+    if (!idToken) {
+      toast.error("Google sign in failed");
+      return;
+    }
+
+    if (authType === "sign-up") {
+      const res = await signUp({
+        uid: user.uid,
+        name: user.displayName || "Google User",
+        email: user.email!,
+        password: "",
+      });
+
+      if (!res?.success && !res?.message?.includes("already exists")) {
+        toast.error(res?.message || "Failed to create Google account");
+        return;
+      }
+    }
+
+    const googleResult = await signInWithGoogle(idToken);
+    if (!googleResult.success) {
+      toast.error(googleResult.message || "Google sign-in failed");
+      return;
+    }
+
+    toast.success(authType === "sign-up" ? "Account Created via Google" : "Signed in with Google");
+    router.push("/");
   }
 
   const isSignIn = type === "sign-in";
@@ -252,6 +279,10 @@ const getAuthErrorMessage = (error: unknown) => {
       return "Sign in window was closed.";
     }
 
+    if (code === "auth/popup-blocked") {
+      return "Google sign-in popup was blocked. Please allow popups or try again.";
+    }
+
     if (code === "auth/account-exists-with-different-credential") {
       return "Account already exists with a different sign-in method.";
     }
@@ -270,6 +301,15 @@ const getAuthErrorMessage = (error: unknown) => {
   }
 
   return "Authentication failed. Please try again.";
+};
+
+const isFirebaseErrorCode = (error: unknown, code: string) => {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    String((error as { code?: string }).code) === code
+  );
 };
 
 export default AuthForm;
