@@ -2,17 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-@keyframes beam-fall {
-  from {
-    transform: translate(var(--beam-initial-x), var(--beam-initial-y))
-      rotate(var(--beam-rotate));
-  }
-  to {
-    transform: translate(var(--beam-translate-x), var(--beam-translate-y))
-      rotate(var(--beam-rotate));
-  }
-}
-
 @plugin "tailwindcss-animate";
 
 @custom-variant dark (&:is(.dark *));
