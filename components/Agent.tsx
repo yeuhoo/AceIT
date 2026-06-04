@@ -177,9 +177,16 @@ const Agent = ({
               height={54}
               className="object-cover"
             />
-            {isSpeaking && <span className="animate-speak" />}
           </div>
-          <h3>Interviewer</h3>
+          <div className="flex items-center gap-2">
+            {isSpeaking && (
+              <span
+                aria-hidden="true"
+                className="size-2 rounded-full bg-success-100"
+              />
+            )}
+            <h3>Interviewer</h3>
+          </div>
         </div>
         <div className="card-border">
           <div className="card-content">
@@ -218,18 +225,11 @@ const Agent = ({
       <div className="relative z-20 w-full flex justify-center">
         {callStatus != "ACTIVE" ? (
           <button
-            className="relative btn-call disabled:cursor-not-allowed disabled:opacity-70"
+            className="relative z-30 btn-call disabled:cursor-not-allowed disabled:opacity-70"
             onClick={handleCall}
             disabled={callStatus === CallStatus.CONNECTING}
             type="button"
           >
-            <span
-              className={cn(
-                "absolute inset-0 -z-10 animate-ping rounded-full bg-success-100 opacity-75",
-                callStatus != "CONNECTING" && "hidden"
-              )}
-            />
-
             <span>{isCallInactiveOrFinished ? "Call" : "Connecting..."}</span>
           </button>
         ) : (
