@@ -47,7 +47,7 @@ const AuthForm = ({ type }: { type: FormType }) => {
 
     try {
       const [{ createUserWithEmailAndPassword, signInWithEmailAndPassword }, { auth }] =
-        await Promise.all([import("firebase/auth/web-extension"), import("@/firebase/client")]);
+        await Promise.all([import("firebase/auth"), import("@/firebase/client")]);
 
       if (type === "sign-up") {
         const { name, email, password } = parsedValues.data;
@@ -105,8 +105,8 @@ const AuthForm = ({ type }: { type: FormType }) => {
         }
       }
     } catch (error) {
-      console.log(error);
-      toast.error(`There was an error: ${error}`);
+      console.error(error);
+      toast.error(getAuthErrorMessage(error));
     } finally {
       setIsSubmitting(false);
     }
@@ -114,7 +114,7 @@ const AuthForm = ({ type }: { type: FormType }) => {
 
   async function handleGoogleAuth() {
     const [{ GoogleAuthProvider, signInWithPopup }, { auth }] =
-      await Promise.all([import("firebase/auth/web-extension"), import("@/firebase/client")]);
+      await Promise.all([import("firebase/auth"), import("@/firebase/client")]);
     const provider = new GoogleAuthProvider();
     
     provider.setCustomParameters({
@@ -164,16 +164,7 @@ const AuthForm = ({ type }: { type: FormType }) => {
     } catch (error) {
       console.error(error);
       
-      let errorMessage = "Google Authentication failed";
-      if (error instanceof Error) {
-        if (error.message.includes("popup-closed-by-user")) {
-          errorMessage = "Sign in window was closed";
-        } else if (error.message.includes("account-exists-with-different-credential")) {
-          errorMessage = "Account already exists with different method";
-        }
-      }
-      
-      toast.error(errorMessage);
+      toast.error(getAuthErrorMessage(error));
     }
   }
 
@@ -247,6 +238,38 @@ const AuthForm = ({ type }: { type: FormType }) => {
       </div>
     </div>
   );
+};
+
+const getAuthErrorMessage = (error: unknown) => {
+  if (typeof error === "object" && error && "code" in error) {
+    const code = String((error as { code?: string }).code);
+
+    if (code === "auth/unauthorized-domain") {
+      return "This domain is not authorized in Firebase Authentication.";
+    }
+
+    if (code === "auth/popup-closed-by-user") {
+      return "Sign in window was closed.";
+    }
+
+    if (code === "auth/account-exists-with-different-credential") {
+      return "Account already exists with a different sign-in method.";
+    }
+
+    if (code === "auth/invalid-credential" || code === "auth/wrong-password") {
+      return "Invalid email or password.";
+    }
+
+    if (code === "auth/user-not-found") {
+      return "No account found for this email.";
+    }
+  }
+
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return "Authentication failed. Please try again.";
 };
 
 export default AuthForm;
