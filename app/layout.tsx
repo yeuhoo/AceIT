@@ -1,6 +1,5 @@
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
-import { BackgroundBeamsWithCollision } from "@/components/BackgroundBeamsWithCollision";
 
 export default function RootLayout({
   children,
@@ -8,13 +7,9 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark h-full">
       <body
-        className="antialiased relative overflow-x-hidden h-full"
+        className="min-h-screen overflow-x-hidden bg-gradient-to-b from-neutral-950 to-neutral-800 antialiased"
       >
-        {/* Background that stretches infinitely */}
-        <BackgroundBeamsWithCollision children={undefined} />
-
-        {/* Main content wrapper with min-h-screen */}
-        <div className="relative z-10 min-h-screen">{children}</div>
+        <div className="min-h-screen">{children}</div>
         <Toaster/>
       </body>
     </html>

@@ -215,7 +215,7 @@ const Agent = ({
         <p className="text-center text-sm text-destructive-100">{callError}</p>
       )}
 
-      <div className="w-full flex justify-center">
+      <div className="relative z-20 w-full flex justify-center">
         {callStatus != "ACTIVE" ? (
           <button
             className="relative btn-call disabled:cursor-not-allowed disabled:opacity-70"
